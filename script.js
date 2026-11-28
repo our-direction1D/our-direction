@@ -107,7 +107,6 @@ function toast(x){const t=document.getElementById('toast');t.textContent=x;t.cla
 function incGame(){const u=current();if(u){u.stats=u.stats||{};u.stats.gamesPlayed=(u.stats.gamesPlayed||0)+1;}data.gamesPlayed=(data.gamesPlayed||0)+1;save();renderStats();renderCommunity();}
 function likeButton(item){const u=current();const liked=u&&Array.isArray(item.likedBy)&&item.likedBy.includes(u.id);const count=Array.isArray(item.likedBy)?item.likedBy.length:(Number(item.likes)||0);return `<button class="like-btn ${liked?'liked':''}" data-like-id="${esc(item.id)}" aria-pressed="${liked}">♥ <span>${count}</span> ${liked?'LIKED':'LIKE'}</button>`}
 function bindLikes(){document.querySelectorAll('.like-btn').forEach(btn=>btn.onclick=()=>{const u=current();if(!u){toast('Log in to like a message.');location.hash='login';return}const id=btn.dataset.likeId;const item=data.submissions.find(s=>s.id===id);if(!item)return;item.likedBy=Array.isArray(item.likedBy)?item.likedBy:[];const i=item.likedBy.indexOf(u.id);if(i>=0)item.likedBy.splice(i,1);else item.likedBy.push(u.id);item.likes=item.likedBy.length;save();renderWall();renderCommunity();toast(i>=0?'Like removed.':'Liked!');});}
-
 function go(){const id=location.hash.slice(1)||'home';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));render();window.scrollTo(0,0);if(window.innerWidth<=850)document.getElementById('nav').style.display=''}
 window.addEventListener('hashchange',go);
 document.getElementById('menuBtn').onclick=()=>{const n=document.getElementById('nav');n.style.display=n.style.display==='flex'?'':'flex'};
@@ -116,9 +115,38 @@ function renderNav(){const a=document.getElementById('authNav'),u=current();a.in
 
 function mediaMarkup(s,cls='submission-media'){if(s.video)return `<video class="${cls}" controls preload="metadata" src="${s.video}"></video>`;if(s.image)return `<img class="${cls}" src="${s.image}" alt="Fan-submitted picture">`;return ''}
 function submissionCard(s,withDelete=false){const long=(s.text||'').length>650;return `<article class="submission-card ${long?'long-post':''}">${mediaMarkup(s)}<div class="submission-body"><span class="tag">${esc(s.category)}</span><p class="post-text">${esc(s.text||'')}</p>${s.credit?`<div class="media-credit"><b>Credit:</b> ${esc(s.credit)}</div>`:''}<div class="post-meta"><div><div class="username">${esc(s.user)}</div><small>${esc(s.date||'')}</small></div>${likeButton(s)}</div>${withDelete?`<button class="small own-delete" data-id="${esc(s.id)}">DELETE MY POST</button>`:''}</div></article>`}
-let wallFilter='all';
-function renderWall(filter=wallFilter){wallFilter=filter;const list=data.submissions.filter(s=>s.status==='approved'&&(filter==='all'||s.category===filter));document.getElementById('wallSubmissions').innerHTML=list.length?list.map(submissionCard).join(''):'<div class="empty">Nothing here yet. Add yours!</div>';document.getElementById('homeSubmissions').innerHTML=list.slice(0,3).map(submissionCard).join('')||'<div class="empty">The wall is waiting for you.</div>';bindLikes()}
-document.querySelectorAll('.filter').forEach(b=>b.onclick=()=>{document.querySelectorAll('.filter').forEach(x=>x.classList.remove('active'));b.classList.add('active');renderWall(b.dataset.filter)});
+let wallFilter = 'all';
+async function renderWall(filter = wallFilter) {
+  wallFilter = filter;
+  if (sb) {
+    const { data: posts, error } = await sb
+      .from('wall_posts')
+      .select('*')
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false });
+
+    if (!error && posts) {
+      data.submissions = posts.map(p => ({
+        id: p.id,
+        user: p.user_name || p.username,
+        category: p.category,
+        text: p.message || p.text,
+        image: p.image,
+        video: p.video,
+        credit: p.credit,
+        status: p.status,
+        date: p.date,
+        likes: p.likes || 0,
+        likedBy: p.liked_by || []
+      }));
+    }
+  }
+
+  const list = data.submissions.filter(s => s.status === 'approved' && (filter === 'all' || s.category === filter));
+  document.getElementById('wallSubmissions').innerHTML = list.length ? list.map(submissionCard).join('') : '<div class="empty">Nothing here yet. Add yours!</div>';
+  document.getElementById('homeSubmissions').innerHTML = list.slice(0, 3).map(submissionCard).join('') || '<div class="empty">The wall is waiting for you.</div>';
+  bindLikes();
+}
 document.getElementById('findMine').onclick=()=>{const u=current(),box=document.getElementById('wallMine');if(!u){box.innerHTML='<div class="notice">Log in or sign up first and we can show every message you have posted.</div>';return}const mine=data.submissions.filter(s=>s.user==='@'+u.username);box.innerHTML=`<div class="mine-box"><h2>YOUR MESSAGES</h2><p>${mine.length} submission(s) found. Like counts are shown; individual likers are never displayed.</p>${mine.length?mine.map(s=>submissionCard(s,true)).join(''):'<p>You have not posted anything yet.</p>'}</div>`;box.querySelectorAll('.own-delete').forEach(btn=>btn.onclick=()=>{const i=data.submissions.findIndex(s=>s.id===btn.dataset.id);if(i>=0&&data.submissions[i].user==='@'+u.username){data.submissions.splice(i,1);save();toast('Your post was deleted.');document.getElementById('findMine').click();renderWall()}});bindLikes()};
 
 function renderFacts(){const list=data.facts.filter(f=>f.status==='approved');document.getElementById('factsList').innerHTML=list.map(f=>`<article class="fact-card"><span class="tag">${esc(f.category)}</span><h3>DID YOU KNOW?</h3><p>${esc(f.text)}</p><div class="fact-source"><b>Source:</b> ${esc(f.source)}<br><b>Submitted by:</b> ${esc(f.user)}</div></article>`).join('')||'<div class="empty">No facts yet.</div>'}
