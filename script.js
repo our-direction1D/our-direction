@@ -1,3 +1,6 @@
+const SUPABASE_URL = 'https://sqtvpilfhyssmombmsnv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_nnZHtn1NxcNSJVzb5O6-qg_g0MQb8R_';
+const sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 const KEY='ourDirectionV8';
 const ADMIN_EMAIL='admin@ourdirection.test';
 const ADMIN_PASSWORD='admin123';
