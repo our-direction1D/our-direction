@@ -105,10 +105,29 @@ function uid(prefix='x'){return prefix+Date.now().toString(36)+Math.random().toS
 function current(){return data.users.find(u=>u.id===data.currentUser)}
 function toast(x){const t=document.getElementById('toast');t.textContent=x;t.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>t.classList.remove('show'),2600)}
 function incGame(){const u=current();if(u){u.stats=u.stats||{};u.stats.gamesPlayed=(u.stats.gamesPlayed||0)+1;}data.gamesPlayed=(data.gamesPlayed||0)+1;save();renderStats();renderCommunity();}
-function likeButton(item){const u=current();const liked=u&&Array.isArray(item.likedBy)&&item.likedBy.includes(u.id);const count=Array.isArray(item.likedBy)?item.likedBy.length:(Number(item.likes)||0);return `<button class="like-btn ${liked?'liked':''}" data-like-id="${esc(item.id)}" aria-pressed="${liked}">♥ <span>${count}</span> ${liked?'LIKED':'LIKE'}</button>`}
-function bindLikes(){document.querySelectorAll('.like-btn').forEach(btn=>btn.onclick=()=>{const u=current();if(!u){toast('Log in to like a message.');location.hash='login';return}const id=btn.dataset.likeId;const item=data.submissions.find(s=>s.id===id);if(!item)return;item.likedBy=Array.isArray(item.likedBy)?item.likedBy:[];const i=item.likedBy.indexOf(u.id);if(i>=0)item.likedBy.splice(i,1);else item.likedBy.push(u.id);item.likes=item.likedBy.length;save();renderWall();renderCommunity();toast(i>=0?'Like removed.':'Liked!');});}
-function go(){const id=location.hash.slice(1)||'home';document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===id));render();window.scrollTo(0,0);if(window.innerWidth<=850)document.getElementById('nav').style.display=''}
-window.addEventListener('hashchange',go);
+function bindLikes(){
+  document.querySelectorAll('.like-btn').forEach(btn=>btn.onclick=async()=>{
+    const u=current();
+    if(!u){toast('Log in to like a message.');location.hash='login';return}
+    const id=btn.dataset.likeId;
+    const item=data.submissions.find(s=>String(s.id)===String(id));
+    if(!item)return;
+    item.likedBy=Array.isArray(item.likedBy)?item.likedBy:[];
+    const i=item.likedBy.indexOf(u.id);
+    if(i>=0)item.likedBy.splice(i,1);
+    else item.likedBy.push(u.id);
+    item.likes=item.likedBy.length;
+    save();
+    renderWall();
+    renderCommunity();
+    if(sb){
+      const{error}=await sb.from('wall_posts').update({likes:item.likes,liked_by:item.likedBy}).eq('id',item.id);
+      if(error)return toast('Failed to save like: '+error.message);
+    }
+    toast(i>=0?'Like removed.':'Liked!');
+  });
+}
+
 document.getElementById('menuBtn').onclick=()=>{const n=document.getElementById('nav');n.style.display=n.style.display==='flex'?'':'flex'};
 
 function renderNav(){const a=document.getElementById('authNav'),u=current();a.innerHTML=u?`<a href="#community">@${esc(u.username)}</a>${u.admin?'<a href="#admin">CONTROL ROOM</a>':''}<a href="#" id="logout">LOG OUT</a>`:'<a href="#login">LOG IN</a><a href="#signup" class="join-link">JOIN</a>';const l=document.getElementById('logout');if(l)l.onclick=e=>{e.preventDefault();data.currentUser=null;save();toast('Logged out.');location.hash='home'}}
