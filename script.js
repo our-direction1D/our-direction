@@ -142,15 +142,10 @@ async function renderWall(filter = wallFilter) {
     }
   }
 
-   const norm = v => {
-    const x = String(v || '').trim().toLowerCase();
-    return x === '1d' ? 'one direction' : x;
-  };
-  const approved = data.submissions.filter(s => s.status === 'approved');
-  const list = filter === 'all' ? approved : approved.filter(s => norm(s.category) === norm(filter));
-  document.getElementById('wallSubmissions').innerHTML = list.length ? list.map(submissionCard).join('') : '<div class="empty">Nothing here yet. Add yours!</div>';
-  document.getElementById('homeSubmissions').innerHTML = approved.slice(0, 3).map(submissionCard).join('') || '<div class="empty">The wall is waiting for you.</div>';
-  bindLikes();
+const list = data.submissions.filter(s => s.status === 'approved' && (filter === 'all' || s.category === filter));
+document.getElementById('wallSubmissions').innerHTML = list.length ? list.map(submissionCard).join('') : '<div class="empty">Nothing here yet. Add yours!</div>';
+document.getElementById('homeSubmissions').innerHTML = list.slice(0, 3).map(submissionCard).join('') || '<div class="empty">The wall is waiting for you.</div>';
+bindLikes();
 
 }
 document.getElementById('findMine').onclick=()=>{const u=current(),box=document.getElementById('wallMine');if(!u){box.innerHTML='<div class="notice">Log in or sign up first and we can show every message you have posted.</div>';return}const mine=data.submissions.filter(s=>s.user==='@'+u.username);box.innerHTML=`<div class="mine-box"><h2>YOUR MESSAGES</h2><p>${mine.length} submission(s) found. Like counts are shown; individual likers are never displayed.</p>${mine.length?mine.map(s=>submissionCard(s,true)).join(''):'<p>You have not posted anything yet.</p>'}</div>`;box.querySelectorAll('.own-delete').forEach(btn=>btn.onclick=()=>{const i=data.submissions.findIndex(s=>s.id===btn.dataset.id);if(i>=0&&data.submissions[i].user==='@'+u.username){data.submissions.splice(i,1);save();toast('Your post was deleted.');document.getElementById('findMine').click();renderWall()}});bindLikes()};
